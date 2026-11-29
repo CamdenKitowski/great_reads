@@ -50,3 +50,39 @@ test('shelf requests use the signed-in reader for both Auth and PostgREST', asyn
   assert.equal((await fetchApi(path, { headers: { Authorization: 'Bearer expired' } })).status, 401);
   assert.deepEqual(queries.sort(), ['reader-a', 'reader-b']);
 });
+
+test('saving to Wishlist calls the shelf function as the signed-in reader', async (t) => {
+  process.env.SUPABASE_URL = 'http://supabase.test';
+  process.env.SUPABASE_KEY = 'test-anon-key';
+  const server = require('../server').listen(0, '127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const fetchApi = global.fetch;
+  const writes = [];
+  t.mock.method(global, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer token-a');
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'reader-a' });
+    assert.equal(url.pathname, '/rest/v1/rpc/set_bookshelf_status');
+    assert.equal(options.method, 'POST');
+    writes.push(JSON.parse(options.body));
+    return new Response(null, { status: 204 });
+  });
+
+  const book = { openLibraryKey: '/works/1', title: 'A book', author: 'An author' };
+  const save = (status, headers = {}) => fetchApi(`http://127.0.0.1:${server.address().port}/api/set-book-status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ book, status, user_id: 'reader-b' })
+  });
+  const auth = { Authorization: 'Bearer token-a' };
+  assert.equal((await save('wishlist')).status, 401);
+  assert.equal((await save('invalid', auth)).status, 400);
+  const response = await save('wishlist', auth);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { openLibraryKey: book.openLibraryKey, status: 'wishlist' });
+  assert.deepEqual(writes, [{
+    p_key: book.openLibraryKey, p_title: book.title, p_author: book.author,
+    p_cover_i: null, p_status: 'wishlist'
+  }]);
+});

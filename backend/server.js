@@ -117,66 +117,25 @@ app.get('/api/books-by-status', requireUser, async (req, res) => {
 
 // Set Book Status
 app.post('/api/set-book-status', requireUser, async (req, res) => {
-  const { book, status } = req.body;
-  if (!book || !status) {
-    return res.status(400).json({ error: 'Missing required fields' });
+  const { book, status } = req.body ?? {};
+  if (typeof book?.openLibraryKey !== 'string' || !book.openLibraryKey.trim() ||
+      typeof book.title !== 'string' || !book.title.trim() ||
+      !['wishlist', 'reading', 'done'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid book or shelf' });
   }
 
-  console.log("book " , book);
-  console.log("status " , status);
-
   try {
-    let generatedBookId;
-
-    const { data: existingBook, error: checkError } = await req.supabase
-      .from('Books')
-      .select('book_id')
-      .eq('key', book.openLibraryKey)
-      .maybeSingle();
-    console.log(existingBook, ' this is the existing books');
-
-    if (checkError && checkError.code !== 'PGRST116') {
-      return res.status(500).json({ error: checkError.message });
-    }
-
-    // add book to books table
-    if (!existingBook) {
-      const { data: newBook, error: insertError } = await req.supabase
-        .from('Books')
-        .insert([{
-          key: book.openLibraryKey,
-          title: book.title,
-          author: book.author,
-          cover_i: book.cover_i
-        }])
-        .select('book_id')
-        .single();
-
-      if (insertError) {
-        return res.status(500).json({ error: insertError.message });
-      }
-      generatedBookId = newBook.book_id;
-    } else {
-      generatedBookId = existingBook.book_id;
-    }
-
-    // update the status on this book
-    const { data, error } = await req.supabase
-      .from('UserBooks')
-      .upsert({
-        user_id: req.user.id,
-        book_id: generatedBookId,
-        status
-      }, {
-        onConflict: ['user_id', 'book_id']
-      })
-      .select('user_book_id')
-      .single();
-
+    const { error } = await req.supabase.rpc('set_bookshelf_status', {
+      p_key: book.openLibraryKey,
+      p_title: book.title,
+      p_author: book.author ?? null,
+      p_cover_i: book.cover_i ?? null,
+      p_status: status
+    });
     if (error) {
-      return res.status(500).json({ error: error.message });
+      console.error('Could not save bookshelf status:', error.code, error.message);
+      return res.status(500).json({ error: 'Could not save this book. Please try again.' });
     }
-
     res.json({ openLibraryKey: book.openLibraryKey, status });
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' });

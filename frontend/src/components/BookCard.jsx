@@ -12,6 +12,8 @@ import { BookContext } from '../contexts/BookContext';
 function BookCard({ book }) {
 
     const [bookCardAnchorEl, setbookCardAnchorEl] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const bookCardOpen = Boolean(bookCardAnchorEl);
     const { setBookStatus, deleteUserBook, getBookStatus } = useContext(BookContext);
     const currentStatus = getBookStatus(book.openLibraryKey);
@@ -20,16 +22,24 @@ function BookCard({ book }) {
         setbookCardAnchorEl(event.currentTarget);
     };
 
-    const handleBookCardClose = (action) => {
+    const handleShelfAction = async (action) => {
+        setbookCardAnchorEl(null);
+        setSaveError('');
         if (action === 'delete') {
             const confirmDelete = window.confirm('Are you sure you want to remove this book from your bookshelf?');
             if (confirmDelete) {
                 deleteUserBook(book);
             }
-        } else if (action) {
-            setBookStatus(book, action); // For status updates like 'wishlist', 'reading', 'done'
+            return;
         }
-        setbookCardAnchorEl(null);
+        setSaving(true);
+        try {
+            await setBookStatus(book, action);
+        } catch (error) {
+            setSaveError(error instanceof TypeError ? 'Could not reach your bookshelf. Please try again.' : error.message);
+        } finally {
+            setSaving(false);
+        }
     };
 
     const shortenTitleByWords = (title, maxWords) => {
@@ -53,14 +63,15 @@ function BookCard({ book }) {
                         aria-haspopup="true"
                         aria-expanded={bookCardOpen ? 'true' : undefined}
                         onClick={handleBookCardClick}
+                        disabled={saving}
                     >
-                        Move to Bookshelf
+                        {saving ? 'Saving…' : 'Move to Bookshelf'}
                     </Button>
                     <Menu
                         id="bookcard-menu"
                         anchorEl={bookCardAnchorEl}
                         open={bookCardOpen}
-                        onClose={handleBookCardClose}
+                        onClose={() => setbookCardAnchorEl(null)}
                         slotProps={{
                             list: {
                                 'aria-labelledby': 'bookcard-button',
@@ -69,25 +80,25 @@ function BookCard({ book }) {
                         disableScrollLock={true}
                     >
                         <MenuItem
-                            onClick={() => handleBookCardClose('wishlist')}
+                            onClick={() => handleShelfAction('wishlist')}
                             disabled={currentStatus === 'wishlist'}
                         >
                             Wishlist
                         </MenuItem>
                         <MenuItem
-                            onClick={() => handleBookCardClose('reading')}
+                            onClick={() => handleShelfAction('reading')}
                             disabled={currentStatus === 'reading'}
                         >
                             Reading
                         </MenuItem>
                         <MenuItem onClick={() =>
-                            handleBookCardClose('done')}
+                            handleShelfAction('done')}
                             disabled={currentStatus === 'done'}
                         >
                             Done
                         </MenuItem>
                         <Divider />
-                        <MenuItem onClick={() => handleBookCardClose('delete')}>
+                        <MenuItem onClick={() => handleShelfAction('delete')}>
                             Delete
                         </MenuItem>
                     </Menu>
@@ -97,6 +108,7 @@ function BookCard({ book }) {
                 <div className="book-info">
                     <h3 title={book.title}>{shortenTitleByWords(book.title, 8)}</h3>
                     <p>{book.author}{book.firstPublishYear != null && ` · ${book.firstPublishYear}`}</p>
+                    {saveError && <p role="alert">{saveError}</p>}
                 </div>
                 <div className="book-notes">
                     {notesLink ? (

@@ -41,29 +41,17 @@ export const BookProvider = ({ children }) => {
 
     // Set book status
     const setBookStatus = async (book, status) => {
-        if (!user) return;
+        if (!user) throw new Error('Sign in to save this book.');
 
-        try {
-            const response = await authenticatedFetch('/api/set-book-status', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    book: book,
-                    status,
-                }),
-            });
+        const response = await authenticatedFetch('/api/set-book-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ book, status }),
+        });
+        if (response.status === 401) throw new Error('Your session expired. Sign in again to save this book.');
+        if (!response.ok) throw new Error('Could not save this book. Please try again.');
 
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            console.log(`Set ${book.title} to ${status} in database`);
-            setRevision(prev => prev + 1);
-        } catch (err) {
-            console.error(`Error adding book to ${status}:`, err.message);
-        }
+        setRevision(prev => prev + 1);
     };
 
     // Delete book
