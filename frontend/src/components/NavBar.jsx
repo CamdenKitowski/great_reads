@@ -1,7 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useContext } from 'react';
-import { BookContext } from '../contexts/BookContext';
 import { AuthContext } from '../contexts/AuthContext';
 import "../css/NavBar.css";
 import Button from '@mui/material/Button';
@@ -14,7 +13,8 @@ function NavBar() {
     // State for Bookshelf menu
     const [bookshelfAnchorEl, setBookshelfAnchorEl] = useState(null);
     const bookshelfOpen = Boolean(bookshelfAnchorEl);
-    const { setSearchQuery } = useContext(BookContext);
+    const [searchParams] = useSearchParams();
+    const location = useLocation();
     const { signOut, user } = useContext(AuthContext);
     const navigate = useNavigate();
 
@@ -37,9 +37,11 @@ function NavBar() {
 
     function onSubmit(event) {
         event.preventDefault();
-        const query = event.target.elements.search.value;
-        setSearchQuery(query);
-        event.target.reset();
+        const query = event.currentTarget.elements.q.value.trim();
+        const search = query ? `?${new URLSearchParams({ q: query })}` : '';
+        navigate({ pathname: '/home', search }, {
+            replace: location.pathname === '/home' && location.search === search,
+        });
     }
 
     const handleLogOut = async (e) => {
@@ -63,10 +65,13 @@ function NavBar() {
             <div className='navbar-brand'>
                 <Link to="/home">Great Reads</Link>
             </div>
-            <form onSubmit={onSubmit} className="search-form">
+            <form onSubmit={onSubmit} className="search-form" role="search">
                 <input
+                    key={location.key}
                     type="text"
-                    name="search"
+                    name="q"
+                    defaultValue={searchParams.get('q')?.trim() || ''}
+                    aria-label="Search for books"
                     placeholder="Search for books..."
                     className="search-input"
                 />

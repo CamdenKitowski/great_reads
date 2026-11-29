@@ -1,7 +1,6 @@
 import { createContext, useState, useEffect } from "react";
 import { AuthContext } from "./AuthContext";
 import { useContext } from 'react';
-import defaultBookCover from '../images/great_reads_dummy.png';
 
 import { authenticatedFetch } from "../api/client";
 
@@ -10,46 +9,7 @@ export const BookContext = createContext();
 export const BookProvider = ({ children }) => {
 
     const { user } = useContext(AuthContext);
-    const [books, setBooks] = useState([]); // for queries 
     const [userBooks, setUserBooks] = useState({}); // for status 
-    const [searchQuery, setSearchQuery] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    // Get books details from query
-    const searchBooks = async (query) => {
-        const encodedQuery = encodeURIComponent(query);
-        const response = await fetch(`https://openlibrary.org/search.json?q=title:${encodedQuery}+OR+author:${encodedQuery}`);
-        const data = await response.json();
-        const books = data.docs.slice(0, 20).map((doc) => ({
-            openLibraryKey: doc.key,
-            title: doc.title,
-            author: doc.author_name ? doc.author_name[0] : "Unknown Author",
-            cover_i: doc.cover_i,
-            url: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : defaultBookCover,
-
-        }));
-        return books;
-    };
-
-    useEffect(() => {
-        if (!searchQuery.trim()) return
-
-        const loadSearchResults = async () => {
-            setLoading(true);
-            try {
-                const searchResult = await searchBooks(searchQuery);
-                setBooks(searchResult);
-                setError(null);
-            } catch (err) {
-                console.log("Error fetching books:", err);
-                setError("Failed to fetch books. Please try again later.");
-            } finally {
-                setLoading(false);
-            }
-        };
-        loadSearchResults();
-    }, [searchQuery]);
 
     // fetch books -- this is for tracking status
     useEffect(() => {
@@ -78,14 +38,10 @@ export const BookProvider = ({ children }) => {
                     }
                 });
                 setUserBooks(userBooksMap);
-                setError(null);
             } catch (err) {
                 if (!active) return;
                 console.error("Error fetching user books:", err.message);
                 setUserBooks({});
-                setError("Failed to fetch user books. Please try again later.");
-            } finally {
-                if (active) setLoading(false);
             }
         };
         fetchUserBooks();
@@ -155,11 +111,6 @@ export const BookProvider = ({ children }) => {
     const getBookStatus = (openLibraryKey) => userBooks[openLibraryKey] || [];
 
     const value = {
-        searchQuery,
-        setSearchQuery,
-        books,
-        loading,
-        error,
         setBookStatus,
         deleteUserBook,
         getBookStatus,
