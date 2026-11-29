@@ -1,38 +1,38 @@
-import { createContext, useState, useEffect, useContext } from "react";
+import { createContext, useState, useEffect } from "react";
+
+import { API_BASE_URL, authenticatedFetch } from "../api/client";
 
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
     
-    // Change to 'http://localhost:3001' for dev - this is where the backend server is running
-    const API_BASE_URL = 'https://great-reads-backend.vercel.app'
     const [user, setUser] = useState(null);
-    
+    const [restoringSession, setRestoringSession] = useState(true);
+
     useEffect(() => {
+        let active = true;
+        const token = localStorage.getItem('access_token');
+        const isCurrent = () => active && token === localStorage.getItem('access_token');
+
         const getSession = async () => {
-            // this access token is the JWT token to authenticate request - it is not my supabase key
-            const accessToken = localStorage.getItem('access_token');
-            if (!accessToken) {
-                setUser(null);
-                return;
-            }
             try {
-                const response = await fetch(`${API_BASE_URL}/api/auth/session?access_token=${accessToken}`);
+                if (!token) return;
+                const response = await authenticatedFetch('/api/auth/session');
                 if (!response.ok) {
+                    if (response.status === 401 && isCurrent()) localStorage.removeItem('access_token');
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const { user } = await response.json();
-                setUser(user || null);
+                if (isCurrent()) setUser(user);
             } catch (err) {
                 console.error('Error fetching session:', err.message);
-                setUser(null);
-                localStorage.removeItem('access_token');
+            } finally {
+                if (active) setRestoringSession(false);
             }
         };
         getSession();
-
-        // No auth state change listener needed since session is managed server-side
-    }, [API_BASE_URL]);
+        return () => { active = false; };
+    }, []);
 
     const signIn = async (data) => {
         try {
@@ -78,11 +78,11 @@ export const AuthProvider = ({ children }) => {
 
     const signOut = async () => {
         try {
-            const response = await fetch(`${API_BASE_URL}/api/auth/signout`, {
+            const response = await authenticatedFetch('/api/auth/signout', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
             });
-            if (!response.ok) {
+            if (!response.ok && response.status !== 401) {
                 throw new Error('Sign-out failed');
             }
             localStorage.removeItem('access_token');
@@ -135,6 +135,7 @@ export const AuthProvider = ({ children }) => {
 
     const value = {
         user,
+        restoringSession,
         signIn,
         signUp,
         signOut,

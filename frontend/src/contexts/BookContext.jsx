@@ -3,6 +3,8 @@ import { AuthContext } from "./AuthContext";
 import { useContext } from 'react';
 import defaultBookCover from '../images/great_reads_dummy.png';
 
+import { authenticatedFetch } from "../api/client";
+
 export const BookContext = createContext();
 
 export const BookProvider = ({ children }) => {
@@ -13,7 +15,6 @@ export const BookProvider = ({ children }) => {
     const [searchQuery, setSearchQuery] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const { API_BASE_URL } = useContext(AuthContext);
 
     // Get books details from query
     const searchBooks = async (query) => {
@@ -52,6 +53,7 @@ export const BookProvider = ({ children }) => {
 
     // fetch books -- this is for tracking status
     useEffect(() => {
+        let active = true;
         const fetchUserBooks = async () => {
             if (!user) {
                 setUserBooks({});
@@ -59,11 +61,13 @@ export const BookProvider = ({ children }) => {
             }
 
             try {
-                const response = await fetch(`${API_BASE_URL}/api/user-books?user_id=${user.id}`);
+                const response = await authenticatedFetch('/api/user-books');
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const data = await response.json();
+
+                if (!active) return;
 
                 // Transform array to map
                 const userBooksMap = {};
@@ -76,14 +80,16 @@ export const BookProvider = ({ children }) => {
                 setUserBooks(userBooksMap);
                 setError(null);
             } catch (err) {
+                if (!active) return;
                 console.error("Error fetching user books:", err.message);
                 setUserBooks({});
                 setError("Failed to fetch user books. Please try again later.");
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
         fetchUserBooks();
+        return () => { active = false; };
     }, [user]);
 
     // Set book status
@@ -91,13 +97,12 @@ export const BookProvider = ({ children }) => {
         if (!user) return;
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/set-book-status`, {
+            const response = await authenticatedFetch('/api/set-book-status', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    user_id: user.id,
                     book: book,
                     status,
                 }),
@@ -107,7 +112,6 @@ export const BookProvider = ({ children }) => {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
 
-            const data = await response.json();
             console.log(`Set ${book.title} to ${status} in database`);
             setUserBooks((prev) => ({
                 ...prev,
@@ -123,13 +127,12 @@ export const BookProvider = ({ children }) => {
         if (!user) return;
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/delete-user-book`, {
+            const response = await authenticatedFetch('/api/delete-user-book', {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    user_id: user.id,
                     book_id: book.book_id,
                     openLibraryKey: book.openLibraryKey,
                 }),
@@ -138,7 +141,6 @@ export const BookProvider = ({ children }) => {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
 
-            const data = await response.json();
             console.log(`Removed ${book.title} in database`);
             setUserBooks((prev) => {
                 const updated = { ...prev };
@@ -161,8 +163,7 @@ export const BookProvider = ({ children }) => {
         setBookStatus,
         deleteUserBook,
         getBookStatus,
-        userBooks,
-        API_BASE_URL
+        userBooks
     };
 
     return (

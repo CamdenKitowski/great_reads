@@ -1,41 +1,48 @@
 import { useContext, useState, useEffect } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { BookContext } from "../contexts/BookContext";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import "../css/Bookshelf.css";
+import { authenticatedFetch } from "../api/client";
 import BookCard from "../components/BookCard";
 
 
 function Bookshelf() {
     
     const { status } = useParams();
-    const [booksOnBookshelf, setBooksOnBookshelf] = useState([]);
-    const { user } = useContext(AuthContext);
-    const { API_BASE_URL } = useContext(AuthContext);
+    const [booksOnBookshelf, setBooksOnBookshelf] = useState(null);
+    const [error, setError] = useState(null);
+    const { user, restoringSession } = useContext(AuthContext);
     const { userBooks } = useContext(BookContext);
 
-    useEffect(() =>  {
-        if (!user) {
-            setBooksOnBookshelf([]);
-            return;
-        }
+    useEffect(() => {
+        let active = true;
+        setBooksOnBookshelf(null);
+        setError(null);
+        if (!user) return;
 
-        const fetchBooksOnBookshelf = async() => {
+        const fetchBooksOnBookshelf = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/books-by-status?user_id=${user.id}&status=${status}`);
-
+                const response = await authenticatedFetch(`/api/books-by-status?status=${encodeURIComponent(status)}`);
                 if (!response.ok) {
-                    throw new Error(`HTTP error! status ${response.status}`);
+                    if (active) setError(response.status === 401 ? 'session' : 'load');
+                    return;
                 }
                 const data = await response.json();
-                setBooksOnBookshelf(data || []);
-            } catch (error) {
-                console.error(`Error fetching books for status "${status}":`, error.message);
-                setBooksOnBookshelf([]);
+                if (active) setBooksOnBookshelf(data);
+            } catch {
+                if (active) setError('load');
             }
-        };        
+        };
         fetchBooksOnBookshelf();
+        return () => { active = false; };
     }, [status, user, userBooks]);
+
+    if (restoringSession) return <p>Loading bookshelf…</p>;
+    if (!user) return <p><Link to="/">Sign in</Link> to see your bookshelf.</p>;
+    if (error === 'session') return <p role="alert">Your session expired. <Link to="/">Sign in again</Link>.</p>;
+    if (error) return <p role="alert">Could not load this bookshelf. Please try again.</p>;
+    if (!booksOnBookshelf) return <p>Loading bookshelf…</p>;
 
     if (booksOnBookshelf.length > 0) {
         return (

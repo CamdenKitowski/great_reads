@@ -1,9 +1,9 @@
 import "../css/Notes.css";
 import { useParams, useLocation } from 'react-router-dom';
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect } from 'react';
 import { useEditor, EditorContent, } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { AuthContext } from '../contexts/AuthContext';
+import { authenticatedFetch } from '../api/client';
 
 function Notes() {
 
@@ -11,7 +11,6 @@ function Notes() {
     const location = useLocation(); // get navigation contents with any passed state
     const book = location.state?.book; // Get the book from the state passed by the BookCard component
     const [loading, setLoading] = useState(true);
-    const { API_BASE_URL } = useContext(AuthContext);
     
     const editor = useEditor({
         extensions: [StarterKit],
@@ -26,7 +25,7 @@ function Notes() {
                 return;
             }
             try {
-                const response = await fetch(`${API_BASE_URL}/api/notes?user_book_id=${user_book_id}`);
+                const response = await authenticatedFetch(`/api/notes?user_book_id=${user_book_id}`);
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
@@ -49,7 +48,7 @@ function Notes() {
         }
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/notes`, {
+            const response = await authenticatedFetch('/api/notes', {
                 method: 'PATCH',
                 headers: {
                     'Content-type': 'application/json',

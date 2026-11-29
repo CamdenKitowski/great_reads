@@ -20,28 +20,46 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Initialize Supabase client
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_KEY
-);
- 
+function createRequestClient(token) {
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+  });
+}
+
+function bearerToken(req) {
+  return /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') || '')?.[1];
+}
+
+async function requireUser(req, res, next) {
+  const token = bearerToken(req);
+  if (!token) {
+    return res.status(401).json({ error: 'Sign in to access your bookshelf' });
+  }
+
+  const supabase = createRequestClient(token);
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    const status = error?.status >= 500 ? 502 : 401;
+    return res.status(status).json({ error: 'Could not verify your session' });
+  }
+
+  req.user = data.user;
+  req.supabase = supabase;
+  next();
+}
+
 app.get('/', (req, res) => {
   res.send("This is the backend");
 });
 
 // Fetch User Books
-app.get('/api/user-books', async (req, res) => {
-  const userId = req.query.user_id;
-  if (!userId) {
-    return res.status(400).json({ error: 'User ID is required' });
-  }
-
+app.get('/api/user-books', requireUser, async (req, res) => {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .select('Books (key, title, author, cover_i), status')
-      .eq('user_id', userId);
+      .eq('user_id', req.user.id);
 
     if (error) {
       return res.status(500).json({ error: error.message });
@@ -62,17 +80,17 @@ app.get('/api/user-books', async (req, res) => {
 });
 
 // Fetch user books by status
-app.get('/api/books-by-status', async (req, res) => {
-  const { user_id, status } = req.query;
-  if (!user_id || !status) {
-    return res.status(400).json({ error: 'User ID and status are required' });
+app.get('/api/books-by-status', requireUser, async (req, res) => {
+  const { status } = req.query;
+  if (!status) {
+    return res.status(400).json({ error: 'Status is required' });
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .select('book_id, user_book_id, Books (key, title, author, cover_i)')
-      .eq('user_id', user_id)
+      .eq('user_id', req.user.id)
       .eq('status', status);
 
     if (error) {
@@ -97,9 +115,9 @@ app.get('/api/books-by-status', async (req, res) => {
 
 
 // Set Book Status
-app.post('/api/set-book-status', async (req, res) => {
-  const { user_id, book, status } = req.body;
-  if (!user_id || !book || !status) {
+app.post('/api/set-book-status', requireUser, async (req, res) => {
+  const { book, status } = req.body;
+  if (!book || !status) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
@@ -109,7 +127,7 @@ app.post('/api/set-book-status', async (req, res) => {
   try {
     let generatedBookId;
 
-    const { data: existingBook, error: checkError } = await supabase
+    const { data: existingBook, error: checkError } = await req.supabase
       .from('Books')
       .select('book_id')
       .eq('key', book.openLibraryKey)
@@ -122,7 +140,7 @@ app.post('/api/set-book-status', async (req, res) => {
 
     // add book to books table
     if (!existingBook) {
-      const { data: newBook, error: insertError } = await supabase
+      const { data: newBook, error: insertError } = await req.supabase
         .from('Books')
         .insert([{
           key: book.openLibraryKey,
@@ -142,10 +160,10 @@ app.post('/api/set-book-status', async (req, res) => {
     }
 
     // update the status on this book
-    const { data, error } = await supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .upsert({
-        user_id,
+        user_id: req.user.id,
         book_id: generatedBookId,
         status
       }, {
@@ -165,17 +183,17 @@ app.post('/api/set-book-status', async (req, res) => {
 });
 
 // Delete user book
-app.delete('/api/delete-user-book', async (req, res) => {
-  const { user_id, book_id, openLibraryKey } = req.body;
-  if (!user_id || !book_id) {
+app.delete('/api/delete-user-book', requireUser, async (req, res) => {
+  const { book_id, openLibraryKey } = req.body;
+  if (!book_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
   try {
-    const { error } = await supabase
+    const { error } = await req.supabase
       .from('UserBooks')
       .delete()
-      .eq('user_id', user_id)
+      .eq('user_id', req.user.id)
       .eq('book_id', book_id);
 
     if (error) {
@@ -189,16 +207,17 @@ app.delete('/api/delete-user-book', async (req, res) => {
 });
 
 // Fetch notes
-app.get('/api/notes', async (req, res) => {
+app.get('/api/notes', requireUser, async (req, res) => {
   const { user_book_id } = req.query;
   if (!user_book_id) {
     return res.status(400).json({ error: 'User book ID is required' });
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .select('notes')
+      .eq('user_id', req.user.id)
       .eq('user_book_id', user_book_id)
       .single();
 
@@ -213,16 +232,17 @@ app.get('/api/notes', async (req, res) => {
 });
 
 // Save notes
-app.patch('/api/notes', async (req, res) => {
+app.patch('/api/notes', requireUser, async (req, res) => {
   const { user_book_id, notes } = req.body;
   if (!user_book_id || !notes) {
     return res.status(400).json({ error: 'User book ID and notes are required' });
   }
 
   try {
-    const { error } = await supabase
+    const { error } = await req.supabase
       .from('UserBooks')
       .update({ notes })
+      .eq('user_id', req.user.id)
       .eq('user_book_id', user_book_id);
 
     if (error) {
@@ -243,7 +263,7 @@ app.post('/api/auth/signin', async (req, res) => {
     return res.status(400).json({ error: 'Email and password are required' });
   }
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await createRequestClient().auth.signInWithPassword({ email, password });
     if (error) {
       return res.status(401).json({ error: error.message });
     }
@@ -259,7 +279,7 @@ app.post('/api/auth/signup', async (req, res) => {
     return res.status(400).json({ error: 'Email and password are required' });
   }
   try {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await createRequestClient().auth.signUp({ email, password });
     if (error) {
       return res.status(400).json({ error: error.message });
     }
@@ -271,8 +291,12 @@ app.post('/api/auth/signup', async (req, res) => {
 
 app.post('/api/auth/signout', async (req, res) => {
   try {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
+    const token = bearerToken(req);
+    if (!token) {
+      return res.status(401).json({ error: 'Access token is required' });
+    }
+    const { error } = await createRequestClient().auth.admin.signOut(token);
+    if (error && ![401, 403, 404].includes(error.status)) {
       return res.status(500).json({ error: error.message });
     }
     res.json({ message: 'Signed out successfully' });
@@ -289,7 +313,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
   console.log('Sending message to this email: ', email);
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await createRequestClient().auth.resetPasswordForEmail(email, {
       // Change to 'http://localhost:5173/resetPassword' for dev
       redirectTo: 'https://great-reads-bookshelf.vercel.app/resetPassword' 
     });
@@ -340,20 +364,8 @@ app.post('/api/auth/reset-password-confirm', async (req, res) => {
   }
 });
 
-app.get('/api/auth/session', async (req, res) => {
-  const { access_token } = req.query;
-  if (!access_token) {
-    return res.status(400).json({ error: 'Access token is required' });
-  }
-  try {
-    const { data, error } = await supabase.auth.getUser(access_token);
-    if (error) {
-      return res.status(401).json({ error: error.message });
-    }
-    res.json({ user: data.user });
-  } catch (err) {
-    res.status(500).json({ error: 'Internal server error' });
-  }
+app.get('/api/auth/session', requireUser, (req, res) => {
+  res.json({ user: req.user });
 });
 
 module.exports = app;
