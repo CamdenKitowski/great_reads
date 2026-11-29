@@ -33,6 +33,38 @@ h2 {
   text-align: center;
 }
 
+.reading-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0 1rem;
+}
+
+.reading-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  background: #1a1a1a;
+  overflow-wrap: anywhere;
+}
+
+.reading-list img {
+  flex: none;
+  object-fit: cover;
+}
+
+.reading-list a {
+  display: inline-block;
+  margin-top: .5rem;
+}
+
+.reading-empty {
+  padding: 0 1rem;
+}
+
 @media (max-width: 639px) {
   .home {
     padding: 1rem 0;

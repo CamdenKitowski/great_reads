@@ -1,4 +1,6 @@
-export const API_BASE_URL = 'https://great-reads-backend.vercel.app';
+export const API_BASE_URL = import.meta.env.DEV
+    ? 'http://localhost:3001'
+    : 'https://great-reads-backend.vercel.app';
 
 export function authenticatedFetch(path, options = {}) {
     const token = localStorage.getItem('access_token');

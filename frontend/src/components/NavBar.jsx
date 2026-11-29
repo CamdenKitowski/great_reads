@@ -75,6 +75,7 @@ function NavBar() {
             >
                 <input
                     key={location.key}
+                    id="book-search"
                     type="text"
                     name="q"
                     defaultValue={searchParams.get('q')?.trim() || ''}

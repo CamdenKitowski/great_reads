@@ -1,85 +1,62 @@
 import "../css/Notes.css";
 import { useParams, useLocation } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useEditor, EditorContent, } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { authenticatedFetch } from '../api/client';
 
-function Notes() {
+function SaveControls({ editor, userBookId }) {
+    const doc = editor.state.doc;
+    const notes = useMemo(() => editor.getHTML(), [editor, doc]);
+    const [savedNotes, setSavedNotes] = useState(notes);
+    const [saveState, setSaveState] = useState('idle');
+    const hasChanges = notes !== savedNotes;
+    const saving = saveState === 'saving';
+    const failed = saveState === 'failed';
 
-    const { user_book_id } = useParams(); // get the user_book_id from the URL parameters
-    const location = useLocation(); // get navigation contents with any passed state
-    const book = location.state?.book; // Get the book from the state passed by the BookCard component
-    const [loading, setLoading] = useState(true);
-    
-    const editor = useEditor({
-        extensions: [StarterKit],
-        content: '<p></p>',
-    });
-
-    useEffect(() => {
-        const fetchNotes = async () => {
-            if (!user_book_id) {
-                console.error('user_book_id is undefined');
-                setLoading(false);
-                return;
-            }
-            try {
-                const response = await authenticatedFetch(`/api/notes?user_book_id=${user_book_id}`);
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                const data = await response.json();
-                editor?.commands.setContent(data?.notes || '<p></p>');
-            } catch (err) {
-                console.error('Error fetching notes:', err.message);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchNotes();
-    }, [user_book_id, editor]);
-
-    const saveNotes = async () => {
-        console.log('user_book_id:', user_book_id);
-        if (!user_book_id || !editor) {
-            console.error('user_book_id or editor is undefined');
-            return;
-        }
-
+    async function saveNotes() {
+        if (saving || (!hasChanges && !failed)) return;
+        const submittedNotes = editor.getHTML();
+        setSaveState('saving');
         try {
             const response = await authenticatedFetch('/api/notes', {
                 method: 'PATCH',
-                headers: {
-                    'Content-type': 'application/json',
-                },
-                body: JSON.stringify({
-                    user_book_id,
-                    notes: editor.getHTML(),
-                }),
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_book_id: userBookId, notes: submittedNotes }),
             });
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-
-            }
-            console.log('Notes saved successfully');
-        } catch (error) {
-            console.error('Error saving notes:', error.message);
+            if (!response.ok) throw new Error('Save failed');
+            setSavedNotes(submittedNotes);
+            setSaveState('idle');
+        } catch {
+            setSaveState('failed');
         }
-    };
+    }
+
+    let status = hasChanges ? 'Unsaved changes' : 'Saved';
+    if (saving) status = 'Saving…';
+    if (failed) status = 'Could not save your notes. Your draft is still here.';
 
     return (
-        <div className="notes-container">
-            <div className="note-book-info">
-                <div className="note-book-cover">
-                    <img src={book.url} alt={book.title} />
-                </div>
-                <div className="note-book-details">
-                    <h1>{book.title}</h1>
-                    <h3>{book.author}</h3>
-                </div>
-            </div>
+        <div className="note-actions">
+            <button className="save-button" onClick={saveNotes} disabled={saving || (!hasChanges && !failed)}>
+                {failed ? 'Retry' : 'Save Notes'}
+            </button>
+            <span role="status">{status}</span>
+        </div>
+    );
+}
 
+function NoteEditor({ initialNotes, userBookId }) {
+    const editor = useEditor({
+        extensions: [StarterKit],
+        content: initialNotes,
+        immediatelyRender: false,
+        shouldRerenderOnTransaction: true,
+    });
+    if (!editor) return <p role="status">Loading editor…</p>;
+
+    return (
+        <>
             <div className="toolbar">
                 <button
                     onClick={() => editor.chain().focus().toggleBold().run()}
@@ -149,9 +126,71 @@ function Notes() {
                 </button>
             </div>
             <EditorContent editor={editor} className="prose" />
-            <button onClick={saveNotes} className="save-button">Save Notes</button>
-        </div>
-    )
+            <SaveControls editor={editor} userBookId={userBookId} />
+        </>
+    );
 }
 
-export default Notes;
+function BookNote({ userBookId }) {
+    const [result, setResult] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        async function loadNotes() {
+            try {
+                const response = await authenticatedFetch(
+                    `/api/notes?user_book_id=${encodeURIComponent(userBookId)}`,
+                    { signal: controller.signal },
+                );
+                if (!response.ok) throw new Error('Load failed');
+                const { notes } = await response.json();
+                if (typeof notes !== 'string') throw new Error('Missing note content');
+                if (!controller.signal.aborted) setResult({ notes });
+            } catch {
+                if (!controller.signal.aborted) setResult({ error: true });
+            }
+        }
+        loadNotes();
+        return () => controller.abort();
+    }, [userBookId, attempt]);
+
+    if (result && !result.error) {
+        return <NoteEditor initialNotes={result.notes} userBookId={userBookId} />;
+    }
+
+    function retryLoad() {
+        setResult(null);
+        setAttempt(previous => previous + 1);
+    }
+
+    return (
+        <div className="note-actions">
+            <button className="save-button" disabled>Save Notes</button>
+            <span role="status">{result?.error ? 'Could not load your notes.' : 'Loading notes…'}</span>
+            {result?.error && <button onClick={retryLoad}>Retry</button>}
+        </div>
+    );
+}
+
+export default function Notes() {
+    const { user_book_id: userBookId } = useParams();
+    const { state } = useLocation();
+    const book = state?.book;
+    return (
+        <div className="notes-container">
+            {book ? (
+                <div className="note-book-info">
+                    <div className="note-book-cover">
+                        <img src={book.url} alt={book.title} />
+                    </div>
+                    <div className="note-book-details">
+                        <h1>{book.title}</h1>
+                        <h3>{book.author}</h3>
+                    </div>
+                </div>
+            ) : <h1>Book notes</h1>}
+            <BookNote key={userBookId} userBookId={userBookId} />
+        </div>
+    );
+}

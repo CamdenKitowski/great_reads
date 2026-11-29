@@ -6,47 +6,38 @@ import { authenticatedFetch } from "../api/client";
 
 export const BookContext = createContext();
 
+const emptyBooks = {};
+
 export const BookProvider = ({ children }) => {
 
     const { user } = useContext(AuthContext);
-    const [userBooks, setUserBooks] = useState({}); // for status 
+    const [shelf, setShelf] = useState(null);
+    const [revision, setRevision] = useState(0);
+    const currentShelf = shelf?.user === user ? shelf : null;
+    const userBooks = currentShelf?.books ?? emptyBooks;
 
-    // fetch books -- this is for tracking status
     useEffect(() => {
-        let active = true;
-        const fetchUserBooks = async () => {
-            if (!user) {
-                setUserBooks({});
-                return;
-            }
-
+        if (!user) {
+            setShelf(null);
+            return;
+        }
+        const controller = new AbortController();
+        async function fetchUserBooks() {
             try {
-                const response = await authenticatedFetch('/api/user-books');
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                const data = await response.json();
-
-                if (!active) return;
-
-                // Transform array to map
-                const userBooksMap = {};
-                data.forEach((item) => {
-                    if (item.openLibraryKey) {
-                        // maps key to status
-                        userBooksMap[item.openLibraryKey] = item.status;
-                    }
-                });
-                setUserBooks(userBooksMap);
+                const response = await authenticatedFetch('/api/user-books', { signal: controller.signal });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const rows = await response.json();
+                const books = Object.fromEntries(rows.map(book => [book.openLibraryKey, book]));
+                if (!controller.signal.aborted) setShelf({ user, books, revision });
             } catch (err) {
-                if (!active) return;
+                if (controller.signal.aborted) return;
                 console.error("Error fetching user books:", err.message);
-                setUserBooks({});
+                setShelf({ user, error: true, revision });
             }
-        };
+        }
         fetchUserBooks();
-        return () => { active = false; };
-    }, [user]);
+        return () => controller.abort();
+    }, [user, revision]);
 
     // Set book status
     const setBookStatus = async (book, status) => {
@@ -69,10 +60,7 @@ export const BookProvider = ({ children }) => {
             }
 
             console.log(`Set ${book.title} to ${status} in database`);
-            setUserBooks((prev) => ({
-                ...prev,
-                [book.openLibraryKey]: status,
-            }));
+            setRevision(prev => prev + 1);
         } catch (err) {
             console.error(`Error adding book to ${status}:`, err.message);
         }
@@ -98,22 +86,20 @@ export const BookProvider = ({ children }) => {
             }
 
             console.log(`Removed ${book.title} in database`);
-            setUserBooks((prev) => {
-                const updated = { ...prev };
-                delete updated[book.openLibraryKey];
-                return updated;
-            });
+            setRevision(prev => prev + 1);
         } catch (err) {
             console.error(`Error removing ${book.title}:`, err.message);
         }
     };
 
-    const getBookStatus = (openLibraryKey) => userBooks[openLibraryKey] || [];
+    const getBookStatus = (openLibraryKey) => userBooks[openLibraryKey]?.status;
 
     const value = {
         setBookStatus,
         deleteUserBook,
         getBookStatus,
+        shelfLoading: currentShelf?.revision !== revision,
+        shelfError: currentShelf?.error,
         userBooks
     };
 

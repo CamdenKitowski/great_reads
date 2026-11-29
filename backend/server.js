@@ -58,7 +58,7 @@ app.get('/api/user-books', requireUser, async (req, res) => {
   try {
     const { data, error } = await req.supabase
       .from('UserBooks')
-      .select('Books (key, title, author, cover_i), status')
+      .select('user_book_id, Books (key, title, author, cover_i), status')
       .eq('user_id', req.user.id);
 
     if (error) {
@@ -66,6 +66,7 @@ app.get('/api/user-books', requireUser, async (req, res) => {
     }
 
     const books = data.map(item => ({
+      user_book_id: item.user_book_id,
       openLibraryKey: item.Books.key,
       title: item.Books.title,
       author: item.Books.author,
@@ -239,16 +240,19 @@ app.patch('/api/notes', requireUser, async (req, res) => {
   }
 
   try {
-    const { error } = await req.supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .update({ notes })
       .eq('user_id', req.user.id)
-      .eq('user_book_id', user_book_id);
+      .eq('user_book_id', user_book_id)
+      .select('user_book_id')
+      .maybeSingle();
 
     if (error) {
       return res.status(500).json({ error: error.message });
     }
 
+    if (!data) return res.status(404).json({ error: 'Note not found' });
     res.json({ message: 'Notes saved successfully' });
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' });
@@ -367,5 +371,11 @@ app.post('/api/auth/reset-password-confirm', async (req, res) => {
 app.get('/api/auth/session', requireUser, (req, res) => {
   res.json({ user: req.user });
 });
+
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`API listening on port ${port}`);
+  });
+}
 
 module.exports = app;
