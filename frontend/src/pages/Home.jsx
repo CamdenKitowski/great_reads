@@ -90,7 +90,7 @@ function PopularBooks() {
     const [genre, setGenre] = useState(() => pickGenre());
     return (
         <section className="popular-books" aria-labelledby="results-heading">
-            <ResultsHeader label={`Popular in ${genre}`}>
+            <ResultsHeader label={<>Popular in <span className="genre-name">{genre}</span></>}>
                 <button type="button" onClick={() => setGenre(pickGenre(genre))}>Try another genre</button>
             </ResultsHeader>
             <BookResults key={genre} genre={genre} />

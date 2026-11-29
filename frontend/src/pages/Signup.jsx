@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { AuthContext } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import '../css/Signup.css';
+import '../css/Auth.css';
 import LoadingState from "../components/LoadingState";
 
 function Signup() {
@@ -28,7 +28,7 @@ function Signup() {
     };
 
     return (
-        <div className="user-detail-container">
+        <div className="user-detail-container auth-card">
             <h2>Sign Up</h2>
             <form onSubmit={handleSignup}>
                 <input

@@ -21,3 +21,11 @@
 .shelf-heading {
   font-size: clamp(1.125rem, 2vw, 1.5rem);
 }
+
+.popular-books .genre-name {
+  color: #fff;
+}
+
+.shelf-heading {
+  color: #f2ebde;
+}

@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import "../css/EnterEmail.css";
+import "../css/Auth.css";
 import LoadingState from "../components/LoadingState";
 
 function EnterEmail() {
@@ -41,22 +41,24 @@ function EnterEmail() {
     };
 
     return (
-        <div className="user-detail-container">
+        <div className="user-detail-container auth-card password-recovery">
             <h2>Forgot Password?</h2>
             <form onSubmit={(e) => { e.preventDefault(); handleForgotPassword(); }}>
-                <input 
-                    className="reset-input"
+                <input
+                    className="user-input-field"
                     type="email"
+                    autoComplete="email"
+                    aria-label="Email"
+                    placeholder="Email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email"
                 />
-                <button id="submit-button" type="submit" disabled={submitting}>
-                    {submitting ? <LoadingState compact>Sending reset email…</LoadingState> : "Submit"}
+                <button type="submit" disabled={submitting}>
+                    {submitting ? <LoadingState compact>Sending reset email…</LoadingState> : "Send reset link"}
                 </button>
                 {message && <p className={isError ? "error-message" : "success-message"}>{message}</p>}
             </form>
-            <p className="back-to-login">
+            <p>
                 <a href="/">Back to Login</a>
             </p>
         </div>

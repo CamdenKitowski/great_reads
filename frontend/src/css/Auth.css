@@ -59,16 +59,10 @@
     transform: translateY(0);
 }
 
-#sign-up {
-    margin-bottom: 0rem;
+.user-detail-container p {
     margin-top: 15px;
     color: #666;
     font-size: 0.9rem;
-}
-
-#forgot-password {
-    margin-top: 0;
-    margin-bottom: 0;
 }
 
 .user-detail-container a {
@@ -99,23 +93,53 @@
     }
 }
 
-.user-detail-container.login-card {
-    width: min(100%, 19rem);
-    margin-inline: auto;
-    padding: clamp(1.25rem, 6vw, 2rem);
+.user-detail-container.auth-card {
+    width: 100%;
+    max-width: 25rem;
+    min-height: 25rem;
+    margin: clamp(1rem, 4vw, 3rem) auto;
+    padding: clamp(1.25rem, 5vw, 2rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 
-.user-detail-container.login-card h2 {
-    font-size: 2rem;
+.auth-card h2 {
+    font-size: clamp(2rem, 4vw, 2.5rem);
+    margin-bottom: 1.5rem;
 }
 
-.login-card .user-input-field,
-.user-detail-container.login-card button {
-    padding: 0.8rem;
-    font-size: 1.0625rem;
+.auth-card form {
+    display: grid;
+    gap: 1rem;
 }
 
-.login-card #sign-up,
-.login-card #forgot-password {
+.auth-card .user-input-field,
+.auth-card form button {
+    margin: 0;
+    padding: 0.875rem 1rem;
+    font-size: 1.125rem;
+}
+
+.auth-card p {
     font-size: 1rem;
 }
+
+.auth-card form + p {
+    margin-top: 1rem;
+}
+
+.auth-card p + p {
+    margin-top: 0.25rem;
+}
+
+.auth-card.password-recovery {
+    min-height: 0;
+    padding-block: 1.25rem;
+}
+
+.password-recovery h2 {
+    font-size: clamp(1.25rem, 6.25vw, 2rem);
+    line-height: 1.2;
+}
+

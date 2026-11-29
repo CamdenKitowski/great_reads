@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
-import "../css/Login.css";
+import "../css/Auth.css";
 import LoadingState from "../components/LoadingState";
 
 function Login() {
@@ -30,7 +30,7 @@ function Login() {
     }; 
 
     return (
-        <div className="user-detail-container login-card">
+        <div className="user-detail-container auth-card">
             <h2>Login</h2>
             <form onSubmit={handleLogin}>
                 <input 
@@ -51,10 +51,10 @@ function Login() {
                     {submitting ? <LoadingState compact>Signing in…</LoadingState> : "Log In"}
                 </button>
             </form>
-            <p id="sign-up">
+            <p>
                 Don’t have an account? <a href="/signup">Sign Up</a>
             </p>
-            <p id="forgot-password">
+            <p>
                 <Link to="/enterEmail">Forgot Password?</Link>
             </p>
         </div>
