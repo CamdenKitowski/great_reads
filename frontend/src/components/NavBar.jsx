@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useContext } from 'react';
 import { AuthContext } from '../contexts/AuthContext';
@@ -15,6 +15,7 @@ function NavBar() {
     const bookshelfOpen = Boolean(bookshelfAnchorEl);
     const [searchParams] = useSearchParams();
     const location = useLocation();
+    const isBookshelfPage = useMatch('/bookshelf/:status') !== null;
     const { signOut, user } = useContext(AuthContext);
     const navigate = useNavigate();
 
@@ -65,7 +66,13 @@ function NavBar() {
             <div className='navbar-brand'>
                 <Link to="/home">Great Reads</Link>
             </div>
-            <form onSubmit={onSubmit} className="search-form" role="search">
+            <form
+                action="/home"
+                method="get"
+                onSubmit={isBookshelfPage ? undefined : onSubmit}
+                className="search-form"
+                role="search"
+            >
                 <input
                     key={location.key}
                     type="text"
