@@ -14,6 +14,7 @@
 /* Container limits content width and centers it */
 .navbar-content {
   width: 90%;
+  max-width: var(--site-max-width);
   margin: 0 auto;
   padding: 0 .25rem 0 1rem;
   display: flex;
@@ -71,6 +72,7 @@
 }
 
 .search-input {
+  min-width: 0;
   font-family: Georgia, serif;
   flex: 1;
   padding: 0.75rem 1rem;
@@ -99,6 +101,19 @@
 @media (max-width: 768px) {
   .navbar {
     padding: 1rem;
+  }
+
+  .navbar-content {
+    width: 100%;
+    flex-wrap: wrap;
+    padding: 0;
+  }
+
+  .search-form {
+    order: 1;
+    max-width: none;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
   }
 
   .navbar-brand {

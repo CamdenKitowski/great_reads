@@ -1,17 +1,27 @@
 import BookCard from "../components/BookCard";
-import { useContext, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { AuthContext } from "../contexts/AuthContext";
-import { BookContext } from "../contexts/BookContext";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import defaultBookCover from "../images/great_reads_dummy.png";
 import "../css/Home.css";
 
-async function searchBooks(query, signal) {
-    const encodedQuery = encodeURIComponent(query);
-    const response = await fetch(`https://openlibrary.org/search.json?q=title:${encodedQuery}+OR+author:${encodedQuery}`, { signal });
+const genres = ["fantasy", "science fiction", "mystery", "romance", "historical fiction", "biography", "horror", "adventure"];
+
+function pickGenre(current) {
+    const choices = genres.filter(genre => genre !== current);
+    return choices[Math.floor(Math.random() * choices.length)];
+}
+
+async function searchBooks(query, genre, signal) {
+    const params = new URLSearchParams({
+        q: genre ? `subject:"${genre}"` : query,
+        limit: "20",
+        fields: "key,title,author_name,cover_i",
+    });
+    if (genre) params.set("sort", "readinglog");
+    const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
     if (!response.ok) throw new Error(`Search failed (${response.status})`);
     const data = await response.json();
-    return data.docs.slice(0, 20).map((doc) => ({
+    return data.docs.map((doc) => ({
         openLibraryKey: doc.key,
         title: doc.title,
         author: doc.author_name?.[0] || "Unknown Author",
@@ -20,63 +30,14 @@ async function searchBooks(query, signal) {
     }));
 }
 
-function ReadingShelf() {
-    const { user, restoringSession } = useContext(AuthContext);
-    const { userBooks, shelfLoading, shelfError } = useContext(BookContext);
-    if (restoringSession || (user && shelfLoading)) return <p role="status">Loading bookshelf…</p>;
-    if (!user) return <p className="search-text">Search for books using the search bar</p>;
-    if (shelfError) return <p role="alert">Could not load your bookshelf. Please try again later.</p>;
-
-    function focusSearch(event) {
-        event.preventDefault();
-        document.getElementById("book-search")?.focus();
-    }
-
-    const books = Object.values(userBooks);
-    if (!books.length) {
-        return <h2><a href="#book-search" onClick={focusSearch}>Find your first book</a></h2>;
-    }
-
-    const reading = books.filter(book => book.status === "reading");
-    return (
-        <section aria-labelledby="reading-heading">
-            <h2 id="reading-heading">Currently reading</h2>
-            {reading.length ? (
-                <ul className="reading-list">
-                    {reading.map(book => {
-                        const url = book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg` : defaultBookCover;
-                        return (
-                            <li key={book.openLibraryKey}>
-                                <img src={url} alt="" width="64" height="96" loading="lazy" />
-                                <div>
-                                    <h3>{book.title}</h3>
-                                    <p>{book.author}</p>
-                                    <Link to={`/notes/${book.user_book_id}`} state={{ book: { ...book, url } }}
-                                        aria-label={`Continue notes for ${book.title}`}>Continue notes</Link>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            ) : (
-                <p className="reading-empty">No books marked as reading. {
-                    books.some(book => book.status === "wishlist")
-                        ? <Link to="/bookshelf/wishlist">Open your wishlist</Link>
-                        : <a href="#book-search" onClick={focusSearch}>Find a book to read</a>
-                }</p>
-            )}
-        </section>
-    );
-}
-
-function SearchResults({ query }) {
+function BookResults({ query, genre }) {
     const [result, setResult] = useState(null);
 
     useEffect(() => {
         const controller = new AbortController();
         async function loadResults() {
             try {
-                const books = await searchBooks(query, controller.signal);
+                const books = await searchBooks(query, genre, controller.signal);
                 if (!controller.signal.aborted) setResult({ books });
             } catch {
                 if (!controller.signal.aborted) setResult({ error: "Failed to fetch books. Please try again later." });
@@ -84,25 +45,33 @@ function SearchResults({ query }) {
         }
         loadResults();
         return () => controller.abort();
-    }, [query]);
+    }, [query, genre]);
+
+    if (!result) return <p className="search-text" role="status">{genre ? "Loading popular books…" : "Searching…"}</p>;
+    if (result.error) return <p role="alert">{result.error}</p>;
+    if (!result.books.length) {
+        return <p id="paragraph-text" role="status">
+            {genre ? "No books found. Try another genre." : "No matches. Try a different title or author."}
+        </p>;
+    }
 
     return (
-        <>
-            <h2>Search results for “{query}”</h2>
-            {!result ? (
-                <p className="search-text" role="status">Searching…</p>
-            ) : result.error ? (
-                <p role="alert">{result.error}</p>
-            ) : result.books.length > 0 ? (
-                <div className="books-grid">
-                    {result.books.map((book) => (
-                        <BookCard book={book} key={book.openLibraryKey} />
-                    ))}
-                </div>
-            ): (
-                <p id="paragraph-text" role="status">No matches. Try a different title or author.</p>
-            )}
-        </>
+        <div className="books-grid">
+            {result.books.map(book => <BookCard book={book} key={book.openLibraryKey} />)}
+        </div>
+    );
+}
+
+function PopularBooks() {
+    const [genre, setGenre] = useState(() => pickGenre());
+    return (
+        <section aria-labelledby="popular-heading">
+            <div className="discovery-header">
+                <h2 id="popular-heading">Popular in {genre}</h2>
+                <button type="button" onClick={() => setGenre(pickGenre(genre))}>Try another genre</button>
+            </div>
+            <BookResults key={genre} genre={genre} />
+        </section>
     );
 }
 
@@ -111,7 +80,12 @@ function Home() {
     const query = searchParams.get("q")?.trim() || "";
     return (
         <div className="home">
-            {query ? <SearchResults key={query} query={query} /> : <ReadingShelf />}
+            {query ? (
+                <>
+                    <h2>Search results for “{query}”</h2>
+                    <BookResults key={query} query={query} />
+                </>
+            ) : <PopularBooks />}
         </div>
     );
 }

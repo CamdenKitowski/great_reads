@@ -1,4 +1,5 @@
 :root {
+  --site-max-width: 84rem;
   font-family: Georgia, serif;
   line-height: 1.5;
   font-weight: 400;
