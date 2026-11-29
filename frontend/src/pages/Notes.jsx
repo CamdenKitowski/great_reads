@@ -5,6 +5,7 @@ import { useEditor, EditorContent, } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { authenticatedFetch } from '../api/client';
 import LoadingState from '../components/LoadingState';
+import { formatBookTitle } from '../utils/formatBookTitle';
 
 function SaveControls({ editor, userBookId }) {
     const doc = editor.state.doc;
@@ -178,15 +179,16 @@ export default function Notes() {
     const { user_book_id: userBookId } = useParams();
     const { state } = useLocation();
     const book = state?.book;
+    const title = formatBookTitle(book?.title);
     return (
         <div className="notes-container">
             {book ? (
                 <div className="note-book-info">
                     <div className="note-book-cover">
-                        <img src={book.url} alt={book.title} />
+                        <img src={book.url} alt={title} />
                     </div>
                     <div className="note-book-details">
-                        <h1>{book.title}</h1>
+                        <h1>{title}</h1>
                         <h3>{book.author}</h3>
                     </div>
                 </div>

@@ -5,6 +5,7 @@ import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 
 import { authenticatedFetch } from "../api/client";
+import { formatBookTitle } from '../utils/formatBookTitle';
 
 export const BookContext = createContext();
 
@@ -57,7 +58,7 @@ export const BookProvider = ({ children }) => {
         if (!response.ok) throw new Error('Could not save this book. Please try again.');
 
         const shelfName = status.charAt(0).toUpperCase() + status.slice(1);
-        setConfirmation({ user, message: `Moved “${book.title}” to ${shelfName}.` });
+        setConfirmation({ user, message: `Moved “${formatBookTitle(book.title)}” to ${shelfName}.` });
         setRevision(prev => prev + 1);
     };
 
@@ -75,7 +76,7 @@ export const BookProvider = ({ children }) => {
 
         // A shelf read already in flight can still return the removed entry.
         setDeletedEntryIds(previous => new Set(previous).add(book.user_book_id));
-        setConfirmation({ user, message: `Removed “${book.title}” from your bookshelf.` });
+        setConfirmation({ user, message: `Removed “${formatBookTitle(book.title)}” from your bookshelf.` });
     };
 
     const getUserBook = (openLibraryKey) => {

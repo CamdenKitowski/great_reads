@@ -10,6 +10,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import { BookContext } from '../contexts/BookContext';
+import { formatBookTitle } from '../utils/formatBookTitle';
 
 
 function BookCard({ book }) {
@@ -62,11 +63,12 @@ function BookCard({ book }) {
     };
 
     const notesLink = book.user_book_id ? `/notes/${book.user_book_id}` : null;
+    const title = formatBookTitle(book.title);
 
     return (
         <div className="book-card">
             <div className="book-poster">
-                <img src={book.url} alt={book.title} />
+                <img src={book.url} alt={title} />
                 <div className="book-overlay">
                     <Button
                         id="bookcard-button"
@@ -121,7 +123,7 @@ function BookCard({ book }) {
             </div>
             <div className="book-details">
                 <div className="book-info">
-                    <h3 title={book.title}>{shortenTitleByWords(book.title, 8)}</h3>
+                    <h3 title={title}>{shortenTitleByWords(title, 8)}</h3>
                     <p>{book.author}{book.firstPublishYear != null && ` · ${book.firstPublishYear}`}</p>
                     {saveError && !deleteOpen && <p role="alert">{saveError}</p>}
                 </div>
