@@ -96,7 +96,7 @@ function BookCard({ book }) {
             <div className="book-details">
                 <div className="book-info">
                     <h3 title={book.title}>{shortenTitleByWords(book.title, 8)}</h3>
-                    <p>{book.author}</p>
+                    <p>{book.author}{book.firstPublishYear != null && ` · ${book.firstPublishYear}`}</p>
                 </div>
                 <div className="book-notes">
                     {notesLink ? (
