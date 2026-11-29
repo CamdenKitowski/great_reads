@@ -1,7 +1,6 @@
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 const cors = require('cors');
-const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 const app = express();
@@ -297,39 +296,35 @@ app.post('/api/auth/reset-password', async (req, res) => {
 
 
 app.post('/api/auth/reset-password-confirm', async (req, res) => {
-  const { token, newPassword } = req.body;
-  if (!token || !newPassword) {
+  const { token, newPassword } = req.body ?? {};
+  if (typeof token !== 'string' || !token || /\s/.test(token) ||
+      typeof newPassword !== 'string' || !newPassword) {
     return res.status(400).json({ error: 'Token and new password are required' });
   }
   try {
-    // Decode the JWT to get the user ID and expiry
-    const decoded = jwt.decode(token);
-    if (!decoded || !decoded.sub || !decoded.exp) {
-      return res.status(400).json({ error: 'Invalid token' });
+    // Supabase verifies the bearer token and updates the account it belongs to.
+    const authUrl = `${process.env.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/user`;
+    const response = await fetch(authUrl, {
+      method: 'PUT',
+      redirect: 'error',
+      headers: {
+        apikey: process.env.SUPABASE_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ password: newPassword })
+    });
+    if (response.status === 401 || response.status === 403) {
+      return res.status(response.status).json({ error: 'Password reset link is invalid or has expired. Request a new link.' });
     }
-    // 'sub' is the user ID in Supabase JWTs
-    const userId = decoded.sub; 
-    const currentTime = Math.floor(Date.now() / 1000);
-    if (decoded.exp < currentTime) {
-      return res.status(400).json({ error: 'Token has expired' });
-    }
-
-    // Admin privileges for supabase
-    const supabaseAdmin = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_KEY
-    );
-
-    // Update the user's password directly
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: newPassword });
-    if (error) {
-      console.error("Update user error:", error.message);
-      return res.status(400).json({ error: error.message });
+    if (!response.ok) {
+      if (response.status >= 500) throw new Error('Supabase Auth unavailable');
+      const details = await response.json();
+      return res.status(response.status).json({ error: details.msg || details.message || 'Could not update password' });
     }
     res.json({ message: 'Password updated successfully' });
-  } catch (err) {
-    console.error("Unexpected server error:", err);
-    res.status(500).json({ error: err.message || 'Internal server error' });
+  } catch {
+    res.status(502).json({ error: 'Could not reach Supabase Auth. Please try again.' });
   }
 });
 
