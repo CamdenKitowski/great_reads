@@ -79,7 +79,8 @@ Great Reads is a full-stack web application with a clear separation of concerns:
 
 Each bookshelf displays the books for that category, and each book has a dedicated notes page.
 
-<img width="1663" height="920" alt="Screenshot 2025-07-26 at 4 46 57 PM" src="https://github.com/user-attachments/assets/e41a9966-dea7-410e-85c1-57295e9b8c8b" />
+<img width="1360" height="840" alt="Screenshot 2026-11-29 at 1 31 25 PM" src="https://github.com/user-attachments/assets/89f09ed6-2424-430a-8342-e51d6b3b65e5" />
+
 
 ## Why did I build this?
 As an avid reader, I wanted a consolidated, visually appealing solution to manage my reading lists and book notes. Previously, I tracked books that I want to read and have finished in an Excel spreadsheet, which became cluttered and unappealing. I also maintained notes and reflections for each book in a Google word document, but it grew long and disorganized. I needed a single, consolidated platform to organize my books and their corresponding notes privately. Inspired by Goodreads but frustrated by its lack of a dedicated, private notes section—offering only public comments or posts—I built Great Reads, a web application tailored to my needs as a passionate reader, providing a clean, intuitive interface to manage my reading journey and personal notes in one place.
