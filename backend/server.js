@@ -144,22 +144,27 @@ app.post('/api/set-book-status', requireUser, async (req, res) => {
 
 // Delete user book
 app.delete('/api/delete-user-book', requireUser, async (req, res) => {
-  const { book_id, openLibraryKey } = req.body;
-  if (!book_id) {
-    return res.status(400).json({ error: 'Missing required fields' });
+  const { user_book_id, book_id, openLibraryKey } = req.body ?? {};
+  // Older bookshelf clients identify their entry by catalog ID.
+  const column = user_book_id == null ? 'book_id' : 'user_book_id';
+  const id = user_book_id ?? book_id;
+  if (!(typeof id === 'string' && id.trim()) && !Number.isSafeInteger(id)) {
+    return res.status(400).json({ error: 'A bookshelf entry ID is required' });
   }
 
   try {
-    const { error } = await req.supabase
+    const { data, error } = await req.supabase
       .from('UserBooks')
       .delete()
       .eq('user_id', req.user.id)
-      .eq('book_id', book_id);
+      .eq(column, id)
+      .select('user_book_id');
 
     if (error) {
       return res.status(500).json({ error: error.message });
     }
 
+    if (!data.length) return res.status(404).json({ error: 'No matching bookshelf entry was removed' });
     res.json({ openLibraryKey });
   } catch (err) {
     res.status(500).json({ error: 'Internal server error' });

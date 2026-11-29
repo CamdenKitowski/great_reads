@@ -1,11 +1,14 @@
 import "../css/BookCard.css";
 import { Link } from "react-router-dom";
-import { useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import Button from '@mui/material/Button';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Divider from '@mui/material/Divider';
-import { useContext } from 'react';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import { BookContext } from '../contexts/BookContext';
 
 
@@ -14,27 +17,34 @@ function BookCard({ book }) {
     const [bookCardAnchorEl, setbookCardAnchorEl] = useState(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const dialogId = useId();
     const bookCardOpen = Boolean(bookCardAnchorEl);
-    const { setBookStatus, deleteUserBook, getBookStatus } = useContext(BookContext);
+    const { setBookStatus, deleteUserBook, getBookStatus, userBooks } = useContext(BookContext);
     const currentStatus = getBookStatus(book.openLibraryKey);
+    const shelfEntry = book.user_book_id != null ? book : userBooks[book.openLibraryKey];
 
     const handleBookCardClick = (event) => {
         setbookCardAnchorEl(event.currentTarget);
     };
 
+    const closeDeleteDialog = () => {
+        if (saving) return;
+        setDeleteOpen(false);
+        setSaveError('');
+    };
+
     const handleShelfAction = async (action) => {
         setbookCardAnchorEl(null);
         setSaveError('');
-        if (action === 'delete') {
-            const confirmDelete = window.confirm('Are you sure you want to remove this book from your bookshelf?');
-            if (confirmDelete) {
-                deleteUserBook(book);
-            }
-            return;
-        }
         setSaving(true);
         try {
-            await setBookStatus(book, action);
+            if (action === 'delete') {
+                await deleteUserBook(shelfEntry);
+                setDeleteOpen(false);
+            } else {
+                await setBookStatus(book, action);
+            }
         } catch (error) {
             setSaveError(error instanceof TypeError ? 'Could not reach your bookshelf. Please try again.' : error.message);
         } finally {
@@ -98,7 +108,11 @@ function BookCard({ book }) {
                             Done
                         </MenuItem>
                         <Divider />
-                        <MenuItem onClick={() => handleShelfAction('delete')}>
+                        <MenuItem disabled={!shelfEntry} onClick={() => {
+                            setbookCardAnchorEl(null);
+                            setSaveError('');
+                            setDeleteOpen(true);
+                        }}>
                             Delete
                         </MenuItem>
                     </Menu>
@@ -108,7 +122,7 @@ function BookCard({ book }) {
                 <div className="book-info">
                     <h3 title={book.title}>{shortenTitleByWords(book.title, 8)}</h3>
                     <p>{book.author}{book.firstPublishYear != null && ` · ${book.firstPublishYear}`}</p>
-                    {saveError && <p role="alert">{saveError}</p>}
+                    {saveError && !deleteOpen && <p role="alert">{saveError}</p>}
                 </div>
                 <div className="book-notes">
                     {notesLink ? (
@@ -119,6 +133,22 @@ function BookCard({ book }) {
 
                 </div>
             </div>
+            <Dialog
+                className="delete-book-dialog"
+                open={deleteOpen}
+                onClose={closeDeleteDialog}
+                aria-labelledby={dialogId}
+            >
+                <DialogTitle id={dialogId}>Delete from your bookshelf?</DialogTitle>
+                {saveError && <DialogContent><p role="alert">{saveError}</p></DialogContent>}
+                <DialogActions disableSpacing>
+                    <Button variant="outlined" autoFocus disabled={saving} onClick={closeDeleteDialog}>Cancel</Button>
+                    <Button color="error" variant="contained" disableElevation disabled={saving || !shelfEntry}
+                        onClick={() => handleShelfAction('delete')}>
+                        {saving ? 'Deleting…' : 'Delete book'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </div>
     );
 }

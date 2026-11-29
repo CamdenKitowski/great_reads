@@ -100,6 +100,69 @@
   font-family: Georgia, serif
 }
 
+.delete-book-dialog .MuiDialog-paper {
+  width: 26rem;
+  max-width: calc(100% - 2rem);
+  margin: 1rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  gap: 1.5rem;
+  border: 1px solid #d8cdbb;
+  border-radius: 1rem;
+  background: #faf7f0;
+  color: #322c25;
+  box-shadow: 0 16px 56px rgb(0 0 0 / 30%);
+}
+
+.delete-book-dialog .MuiDialogTitle-root {
+  padding: 0;
+  font: 400 clamp(1.4rem, 4vw, 1.65rem)/1.25 Georgia, serif;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.delete-book-dialog .MuiDialogContent-root {
+  padding: 0;
+  color: #8b3636;
+}
+
+.delete-book-dialog .MuiDialogActions-root {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+}
+
+.delete-book-dialog .MuiButton-root {
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  font: 500 1rem/1.25 Georgia, serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.delete-book-dialog .MuiButton-outlined:not(:disabled) {
+  border-color: #c9bdab;
+  color: #51463a;
+}
+
+.delete-book-dialog .MuiButton-outlined:hover {
+  background: #eee7da;
+}
+
+.delete-book-dialog .MuiButton-contained:not(:disabled) {
+  background: #923e40;
+  color: white;
+}
+
+.delete-book-dialog .MuiButton-contained:not(:disabled):hover {
+  background: #783235;
+}
+
+.delete-book-dialog .MuiButton-root:focus-visible {
+  outline: 2px solid #806841;
+  outline-offset: 3px;
+}
+
 
 @media (max-width: 768px) {
   .book-card {

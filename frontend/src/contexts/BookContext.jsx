@@ -1,6 +1,8 @@
 import { createContext, useState, useEffect } from "react";
 import { AuthContext } from "./AuthContext";
 import { useContext } from 'react';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
 
 import { authenticatedFetch } from "../api/client";
 
@@ -13,6 +15,7 @@ export const BookProvider = ({ children }) => {
     const { user } = useContext(AuthContext);
     const [shelf, setShelf] = useState(null);
     const [revision, setRevision] = useState(0);
+    const [confirmation, setConfirmation] = useState(null);
     const currentShelf = shelf?.user === user ? shelf : null;
     const userBooks = currentShelf?.books ?? emptyBooks;
 
@@ -51,33 +54,25 @@ export const BookProvider = ({ children }) => {
         if (response.status === 401) throw new Error('Your session expired. Sign in again to save this book.');
         if (!response.ok) throw new Error('Could not save this book. Please try again.');
 
+        const shelfName = status.charAt(0).toUpperCase() + status.slice(1);
+        setConfirmation({ user, message: `Moved “${book.title}” to ${shelfName}.` });
         setRevision(prev => prev + 1);
     };
 
     // Delete book
     const deleteUserBook = async (book) => {
-        if (!user) return;
+        if (!user) throw new Error('Sign in to delete this book.');
 
-        try {
-            const response = await authenticatedFetch('/api/delete-user-book', {
-                method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    book_id: book.book_id,
-                    openLibraryKey: book.openLibraryKey,
-                }),
-            });
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
+        const response = await authenticatedFetch('/api/delete-user-book', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_book_id: book.user_book_id, openLibraryKey: book.openLibraryKey }),
+        });
+        if (response.status === 401) throw new Error('Your session expired. Sign in again to delete this book.');
+        if (!response.ok) throw new Error('Could not delete this book from your bookshelf. Please try again.');
 
-            console.log(`Removed ${book.title} in database`);
-            setRevision(prev => prev + 1);
-        } catch (err) {
-            console.error(`Error removing ${book.title}:`, err.message);
-        }
+        setConfirmation({ user, message: `Removed “${book.title}” from your bookshelf.` });
+        setRevision(prev => prev + 1);
     };
 
     const getBookStatus = (openLibraryKey) => userBooks[openLibraryKey]?.status;
@@ -94,6 +89,21 @@ export const BookProvider = ({ children }) => {
     return (
         <BookContext.Provider value={value}>
             {children}
+            {confirmation && confirmation.user === user && (
+                <Snackbar
+                    key={confirmation.message}
+                    open
+                    autoHideDuration={3000}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                    onClose={(_, reason) => {
+                        if (reason !== 'clickaway') setConfirmation(null);
+                    }}
+                >
+                    <Alert severity="success" variant="filled" role="status" onClose={() => setConfirmation(null)}>
+                        {confirmation.message}
+                    </Alert>
+                </Snackbar>
+            )}
         </BookContext.Provider>
     );
 

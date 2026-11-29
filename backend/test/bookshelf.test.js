@@ -86,3 +86,37 @@ test('saving to Wishlist calls the shelf function as the signed-in reader', asyn
     p_cover_i: null, p_status: 'wishlist'
   }]);
 });
+
+test('deletion confirms a removed shelf entry and scopes both ID formats to the reader', async (t) => {
+  process.env.SUPABASE_URL = 'http://supabase.test';
+  process.env.SUPABASE_KEY = 'test-anon-key';
+  const server = require('../server').listen(0, '127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const fetchApi = global.fetch;
+  t.mock.method(global, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    const headers = new Headers(options.headers);
+    assert.equal(headers.get('Authorization'), 'Bearer token-a');
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'reader-a' });
+    assert.equal(url.pathname, '/rest/v1/UserBooks');
+    assert.equal(options.method, 'DELETE');
+    assert.equal(url.searchParams.get('user_id'), 'eq.reader-a');
+    assert.equal(url.searchParams.get('select'), 'user_book_id');
+    assert.match(headers.get('Prefer'), /return=representation/);
+    const entry = url.searchParams.get('user_book_id');
+    const catalog = url.searchParams.get('book_id');
+    assert.ok(Boolean(entry) !== Boolean(catalog));
+    return Response.json(entry === 'eq.2' || catalog === 'eq.1' ? [{ user_book_id: 2 }] : []);
+  });
+  const remove = (body, token = 'token-a') => fetchApi(`http://127.0.0.1:${server.address().port}/api/delete-user-book`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body)
+  });
+  assert.equal((await remove({ user_book_id: 2 }, null)).status, 401);
+  assert.equal((await remove({})).status, 400);
+  assert.equal((await remove({ user_book_id: 2, user_id: 'reader-b' })).status, 200);
+  assert.equal((await remove({ book_id: 1 })).status, 200);
+  assert.equal((await remove({ user_book_id: 3, book_id: 1 })).status, 404);
+});
