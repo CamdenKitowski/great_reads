@@ -1,0 +1,87 @@
+.loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    min-height: clamp(12rem, 32vh, 20rem);
+    color: #e1d6c2;
+    font-size: 1.125rem;
+    text-align: center;
+    background: radial-gradient(ellipse closest-side, #b99c6410, transparent);
+}
+
+.loading-shelf {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: .12em;
+    width: 2.65em;
+    height: 1.7em;
+    padding-bottom: .1em;
+    border-bottom: .09em solid currentColor;
+    color: #c7ae81;
+    font-size: 1.65rem;
+}
+
+.loading-shelf i {
+    width: .4em;
+    height: 1.12em;
+    border-radius: .08em .08em .03em .03em;
+    background: linear-gradient(to bottom, currentColor 18%, transparent 18% 24%, currentColor 24% 78%, transparent 78% 84%, currentColor 84%);
+    border-inline: 1px solid currentColor;
+}
+
+.loading-shelf i:nth-child(2) {
+    height: 1.4em;
+    animation-delay: .16s;
+}
+
+.loading-shelf i:nth-child(3) {
+    width: .32em;
+    height: 1em;
+    animation-delay: .32s;
+}
+
+.loading-shelf i:last-child {
+    rotate: -12deg;
+    transform-origin: bottom left;
+    margin-left: .25em;
+    animation-delay: .48s;
+}
+
+.loading-state--compact {
+    display: inline-flex;
+    flex-direction: row;
+    gap: .55em;
+    min-height: 0;
+    color: inherit;
+    font-size: inherit;
+    background: none;
+}
+
+.loading-state--compact .loading-shelf {
+    color: inherit;
+    font-size: .65em;
+}
+
+.user-detail-container button:disabled {
+    background: #706348;
+    color: white;
+    cursor: wait;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .loading-shelf i {
+        animation-name: lift-book;
+        animation-duration: 1.8s;
+        animation-iteration-count: infinite;
+        animation-timing-function: ease-in-out;
+    }
+}
+
+@keyframes lift-book {
+    0%, 42%, 100% { transform: translateY(0); }
+    20% { transform: translateY(-.2em); }
+}

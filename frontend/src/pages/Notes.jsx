@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useEditor, EditorContent, } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { authenticatedFetch } from '../api/client';
+import LoadingState from '../components/LoadingState';
 
 function SaveControls({ editor, userBookId }) {
     const doc = editor.state.doc;
@@ -33,7 +34,6 @@ function SaveControls({ editor, userBookId }) {
     }
 
     let status = hasChanges ? 'Unsaved changes' : 'Saved';
-    if (saving) status = 'Saving…';
     if (failed) status = 'Could not save your notes. Your draft is still here.';
 
     return (
@@ -41,7 +41,7 @@ function SaveControls({ editor, userBookId }) {
             <button className="save-button" onClick={saveNotes} disabled={saving || (!hasChanges && !failed)}>
                 {failed ? 'Retry' : 'Save Notes'}
             </button>
-            <span role="status">{status}</span>
+            {saving ? <LoadingState compact>Saving…</LoadingState> : <span role="status">{status}</span>}
         </div>
     );
 }
@@ -53,7 +53,7 @@ function NoteEditor({ initialNotes, userBookId }) {
         immediatelyRender: false,
         shouldRerenderOnTransaction: true,
     });
-    if (!editor) return <p role="status">Loading editor…</p>;
+    if (!editor) return <LoadingState>Opening your notes…</LoadingState>;
 
     return (
         <>
@@ -155,7 +155,8 @@ function BookNote({ userBookId }) {
         return () => controller.abort();
     }, [userBookId, attempt]);
 
-    if (result && !result.error) {
+    if (!result) return <LoadingState>Opening your notes…</LoadingState>;
+    if (!result.error) {
         return <NoteEditor initialNotes={result.notes} userBookId={userBookId} />;
     }
 
@@ -167,8 +168,8 @@ function BookNote({ userBookId }) {
     return (
         <div className="note-actions">
             <button className="save-button" disabled>Save Notes</button>
-            <span role="status">{result?.error ? 'Could not load your notes.' : 'Loading notes…'}</span>
-            {result?.error && <button onClick={retryLoad}>Retry</button>}
+            <span role="alert">Could not load your notes.</span>
+            <button onClick={retryLoad}>Retry</button>
         </div>
     );
 }

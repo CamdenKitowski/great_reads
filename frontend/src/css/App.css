@@ -8,3 +8,16 @@
   background-color: #2b2b2b;
   color: #e0e0e0;
 }
+
+.results-label,
+.shelf-heading {
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.popular-books .results-label,
+.shelf-heading {
+  font-size: clamp(1.125rem, 2vw, 1.5rem);
+}

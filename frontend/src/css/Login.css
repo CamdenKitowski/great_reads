@@ -98,3 +98,24 @@
         font-size: 0.9rem;
     }
 }
+
+.user-detail-container.login-card {
+    width: min(100%, 19rem);
+    margin-inline: auto;
+    padding: clamp(1.25rem, 6vw, 2rem);
+}
+
+.user-detail-container.login-card h2 {
+    font-size: 2rem;
+}
+
+.login-card .user-input-field,
+.user-detail-container.login-card button {
+    padding: 0.8rem;
+    font-size: 1.0625rem;
+}
+
+.login-card #sign-up,
+.login-card #forgot-password {
+    font-size: 1rem;
+}

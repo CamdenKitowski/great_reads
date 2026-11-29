@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import "../css/EnterEmail.css";
+import LoadingState from "../components/LoadingState";
 
 function EnterEmail() {
     
@@ -10,6 +11,7 @@ function EnterEmail() {
     const [message, setMessage] = useState("");
     const [isError, setIsError] = useState(false);
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
 
     const handleForgotPassword = async () => {
         if (!email) {
@@ -17,6 +19,8 @@ function EnterEmail() {
             setIsError(true);
             return;
         }
+        if (submitting) return;
+        setSubmitting(true);
         try {
             const { data, error } = await resetPassword(email);
             if (error) {
@@ -31,6 +35,8 @@ function EnterEmail() {
         } catch (err) {
             setMessage("An unexpected error occurred.");
             setIsError(true);
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -45,7 +51,9 @@ function EnterEmail() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email"
                 />
-                <button id="submit-button" type="submit">Submit</button>
+                <button id="submit-button" type="submit" disabled={submitting}>
+                    {submitting ? <LoadingState compact>Sending reset email…</LoadingState> : "Submit"}
+                </button>
                 {message && <p className={isError ? "error-message" : "success-message"}>{message}</p>}
             </form>
             <p className="back-to-login">

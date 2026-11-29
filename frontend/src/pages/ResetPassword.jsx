@@ -2,6 +2,7 @@ import { useContext, useState, useEffect } from "react";
 import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import "../css/ResetPassword.css";
+import LoadingState from "../components/LoadingState";
 
 function ResetPassword() {
     
@@ -10,6 +11,7 @@ function ResetPassword() {
     const [message, setMessage] = useState("");
     const [isError, setIsError] = useState(false);
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
 
     // Extract token once on mount -- checking if token is there
     useEffect(() => {
@@ -40,6 +42,8 @@ function ResetPassword() {
             return;
         }
 
+        if (submitting) return;
+        setSubmitting(true);
         try {
             const { data, error } = await updatePassword(token, newPassword);
             if (error) {
@@ -54,6 +58,8 @@ function ResetPassword() {
             console.error("Unexpected error in handleReset:", err);
             setMessage("An unexpected error occurred. Please try again later.");
             setIsError(true);
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -68,7 +74,9 @@ function ResetPassword() {
                     placeholder="New Password"
                     className="reset-input"
                 />
-                <button id="reset-password-button" type="submit">Reset Password</button>
+                <button id="reset-password-button" type="submit" disabled={submitting}>
+                    {submitting ? <LoadingState compact>Resetting password…</LoadingState> : "Reset Password"}
+                </button>
                 {message && <p className={isError ? "error-message" : "success-message"}>{message}</p>}
             </form>
             <p>

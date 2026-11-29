@@ -2,6 +2,7 @@ import { useContext, useState } from 'react';
 import { AuthContext } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import '../css/Signup.css';
+import LoadingState from "../components/LoadingState";
 
 function Signup() {
 
@@ -9,10 +10,14 @@ function Signup() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
     
     const handleSignup = async (e) => {
         e.preventDefault();
-        const { data, error } = await signUp({ email, password });
+        if (submitting) return;
+        setSubmitting(true);
+        const { error } = await signUp({ email, password });
+        setSubmitting(false);
         
         if (error) {
             console.error("Sign up failed:", error.message);
@@ -40,7 +45,9 @@ function Signup() {
                     placeholder="Password"
                     className="user-input-field"
                 />
-                <button type="submit">Sign Up</button>
+                <button type="submit" disabled={submitting}>
+                    {submitting ? <LoadingState compact>Creating account…</LoadingState> : "Sign Up"}
+                </button>
             </form>
             <p>
                 Already have an account? <a href="/">Log In</a>

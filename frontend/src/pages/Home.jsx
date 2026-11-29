@@ -1,4 +1,5 @@
 import BookCard from "../components/BookCard";
+import LoadingState from "../components/LoadingState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { searchBooks } from "../api/bookSearch";
@@ -45,7 +46,7 @@ function BookResults({ query, genre }) {
     }, [loadPage]);
 
     if (status === "loading" && page === 0) {
-        return <p className="search-text" role="status">{genre ? "Loading popular books…" : "Searching…"}</p>;
+        return <LoadingState>{genre ? "Finding popular books…" : "Searching the catalog…"}</LoadingState>;
     }
     if (status === "ready" && !books.length) {
         return <p id="paragraph-text" role="status">
@@ -64,23 +65,34 @@ function BookResults({ query, genre }) {
                 {status === "error" && <p role="alert">Could not load books. Please try again.</p>}
                 {(hasMore || status === "error") && (
                     <button type="button" disabled={status === "loading"} onClick={() => loadPage(page + 1)}>
-                        {status === "error" ? "Try again" : "Load more"}
+                        {status === "loading" ? <LoadingState compact>Loading more books…</LoadingState>
+                            : status === "error" ? "Try again" : "Load more"}
                     </button>
                 )}
-                {status === "loading" && <p role="status">Loading more books…</p>}
             </div>
         </>
+    );
+}
+
+function ResultsHeader({ label, title, children }) {
+    return (
+        <header className="results-header">
+            <h1 id="results-heading">
+                <span className="results-label">{label}</span>
+                {title && <bdi>{title}</bdi>}
+            </h1>
+            {children}
+        </header>
     );
 }
 
 function PopularBooks() {
     const [genre, setGenre] = useState(() => pickGenre());
     return (
-        <section aria-labelledby="popular-heading">
-            <div className="discovery-header">
-                <h2 id="popular-heading">Popular in {genre}</h2>
+        <section className="popular-books" aria-labelledby="results-heading">
+            <ResultsHeader label={`Popular in ${genre}`}>
                 <button type="button" onClick={() => setGenre(pickGenre(genre))}>Try another genre</button>
-            </div>
+            </ResultsHeader>
             <BookResults key={genre} genre={genre} />
         </section>
     );
@@ -94,7 +106,7 @@ function Home() {
         <div className="home">
             {query ? (
                 <>
-                    <h2>Search results for “{query}”</h2>
+                    <ResultsHeader label="Search results for" title={query} />
                     <BookResults key={location.key} query={query} />
                 </>
             ) : <PopularBooks />}

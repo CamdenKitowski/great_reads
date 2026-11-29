@@ -3,6 +3,7 @@ import { AuthContext } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import "../css/Login.css";
+import LoadingState from "../components/LoadingState";
 
 function Login() {
 
@@ -11,10 +12,14 @@ function Login() {
     const [message, setMessage] = useState("");
     const [password, setPassword] = useState("");
     const navigate = useNavigate();
+    const [submitting, setSubmitting] = useState(false);
     
     const handleLogin = async (e) => {
         e.preventDefault();
-        const { data, error } = await signIn({ email, password });
+        if (submitting) return;
+        setSubmitting(true);
+        const { error } = await signIn({ email, password });
+        setSubmitting(false);
         
         if (error) {
             console.error("Login failed:", error.message);
@@ -25,7 +30,7 @@ function Login() {
     }; 
 
     return (
-        <div className="user-detail-container">
+        <div className="user-detail-container login-card">
             <h2>Login</h2>
             <form onSubmit={handleLogin}>
                 <input 
@@ -42,7 +47,9 @@ function Login() {
                     placeholder="Password"
                     className="user-input-field"
                 />
-                <button type="submit">Log In</button>
+                <button type="submit" disabled={submitting}>
+                    {submitting ? <LoadingState compact>Signing in…</LoadingState> : "Log In"}
+                </button>
             </form>
             <p id="sign-up">
                 Don’t have an account? <a href="/signup">Sign Up</a>

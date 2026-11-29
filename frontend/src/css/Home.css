@@ -34,22 +34,39 @@ h2 {
   text-align: center;
 }
 
-.discovery-header {
+.results-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
-  padding: 0 1rem;
-  margin-bottom: 1rem;
+  margin: 0 1rem 0.5rem;
+  padding: 0 0 1rem;
+  border-bottom: 1px solid #514b40;
 }
 
-.discovery-header h2 {
-  padding: 0;
-  margin: 0;
+.results-header h1 {
+  min-width: 0;
+  color: #f2ebde;
+  font-size: clamp(1.8rem, 3.6vw, 2.925rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
 
-.discovery-header button {
+.results-label {
+  color: #ccbb9b;
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.popular-books .results-label {
+  margin-bottom: 0;
+}
+
+.results-header button {
   color: #1a1a1a;
   background-color: #ccbb9b;
 }
