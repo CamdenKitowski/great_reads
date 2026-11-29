@@ -13,7 +13,7 @@ Great Reads is a web application designed for book enthusiasts to organize and t
 
 The project showcases a modern full-stack architecture with a React frontend and a Node.js backend, deployed seamlessly on Vercel. It emphasizes secure user authentication, efficient API integration, and a responsive UI.
 
-**Website:** https://great-reads-bookshelf.vercel.app/
+**Website:** https://great-reads.dev/
 
 ## Features
 
