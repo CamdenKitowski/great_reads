@@ -74,7 +74,7 @@ Great Reads is a full-stack web application with a clear separation of concerns:
    - Select “Log out” to clear your session and redirect to the homepage.
 
 
-<img width="1522" height="717" alt="Screenshot 2026-11-29 at 7 50 23 AM" src="https://github.com/user-attachments/assets/9b461a29-c5cd-4198-9aff-ab0223854412" />
+<img width="1381" height="829" alt="Screenshot 2026-11-29 at 1 29 12 PM" src="https://github.com/user-attachments/assets/59492777-c86b-4802-a6ab-9e1de5ddffd6" />
 
 
 Each bookshelf displays the books for that category, and each book has a dedicated notes page.
