@@ -20,9 +20,10 @@ function BookCard({ book }) {
     const [deleteOpen, setDeleteOpen] = useState(false);
     const dialogId = useId();
     const bookCardOpen = Boolean(bookCardAnchorEl);
-    const { setBookStatus, deleteUserBook, getBookStatus, userBooks } = useContext(BookContext);
-    const currentStatus = getBookStatus(book.openLibraryKey);
-    const shelfEntry = book.user_book_id != null ? book : userBooks[book.openLibraryKey];
+    const { setBookStatus, deleteUserBook, getUserBook } = useContext(BookContext);
+    const savedBook = getUserBook(book.openLibraryKey);
+    const currentStatus = savedBook?.status;
+    const shelfEntry = book.user_book_id != null ? book : savedBook;
 
     const handleBookCardClick = (event) => {
         setbookCardAnchorEl(event.currentTarget);

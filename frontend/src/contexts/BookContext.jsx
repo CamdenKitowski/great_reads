@@ -15,6 +15,7 @@ export const BookProvider = ({ children }) => {
     const { user } = useContext(AuthContext);
     const [shelf, setShelf] = useState(null);
     const [revision, setRevision] = useState(0);
+    const [deletedEntryIds, setDeletedEntryIds] = useState(() => new Set());
     const [confirmation, setConfirmation] = useState(null);
     const currentShelf = shelf?.user === user ? shelf : null;
     const userBooks = currentShelf?.books ?? emptyBooks;
@@ -22,6 +23,7 @@ export const BookProvider = ({ children }) => {
     useEffect(() => {
         if (!user) {
             setShelf(null);
+            setDeletedEntryIds(new Set());
             return;
         }
         const controller = new AbortController();
@@ -71,19 +73,24 @@ export const BookProvider = ({ children }) => {
         if (response.status === 401) throw new Error('Your session expired. Sign in again to delete this book.');
         if (!response.ok) throw new Error('Could not delete this book from your bookshelf. Please try again.');
 
+        // A shelf read already in flight can still return the removed entry.
+        setDeletedEntryIds(previous => new Set(previous).add(book.user_book_id));
         setConfirmation({ user, message: `Removed “${book.title}” from your bookshelf.` });
-        setRevision(prev => prev + 1);
     };
 
-    const getBookStatus = (openLibraryKey) => userBooks[openLibraryKey]?.status;
+    const getUserBook = (openLibraryKey) => {
+        const book = userBooks[openLibraryKey];
+        return deletedEntryIds.has(book?.user_book_id) ? undefined : book;
+    };
 
     const value = {
         setBookStatus,
         deleteUserBook,
-        getBookStatus,
+        getUserBook,
+        deletedEntryIds,
+        shelfRevision: revision,
         shelfLoading: currentShelf?.revision !== revision,
-        shelfError: currentShelf?.error,
-        userBooks
+        shelfError: currentShelf?.error
     };
 
     return (

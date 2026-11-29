@@ -14,7 +14,7 @@ function Bookshelf() {
     const [booksOnBookshelf, setBooksOnBookshelf] = useState(null);
     const [error, setError] = useState(null);
     const { user, restoringSession } = useContext(AuthContext);
-    const { userBooks } = useContext(BookContext);
+    const { shelfRevision, deletedEntryIds } = useContext(BookContext);
 
     useEffect(() => {
         let active = true;
@@ -37,7 +37,7 @@ function Bookshelf() {
         };
         fetchBooksOnBookshelf();
         return () => { active = false; };
-    }, [status, user, userBooks]);
+    }, [status, user, shelfRevision]);
 
     if (restoringSession || (user && !error && !booksOnBookshelf)) {
         return <LoadingState>Opening your bookshelf…</LoadingState>;
@@ -46,13 +46,14 @@ function Bookshelf() {
     if (error === 'session') return <p role="alert">Your session expired. <Link to="/">Sign in again</Link>.</p>;
     if (error) return <p role="alert">Could not load this bookshelf. Please try again.</p>;
 
+    const visibleBooks = booksOnBookshelf.filter(book => !deletedEntryIds.has(book.user_book_id));
     return (
         <div id="bookshelf">
             <h2 className="shelf-heading">{status}</h2>
-            {booksOnBookshelf.length > 0 ? (
+            {visibleBooks.length > 0 ? (
                 <div className="books-grid">
-                    {booksOnBookshelf.map((book) => (
-                        <BookCard book={book} key={book.openLibraryKey} />
+                    {visibleBooks.map((book) => (
+                        <BookCard book={book} key={book.user_book_id} />
                     ))}
                 </div>
             ) : <p>No books in {status} yet.</p>}
