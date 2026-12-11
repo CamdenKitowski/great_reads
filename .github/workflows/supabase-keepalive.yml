@@ -1,0 +1,36 @@
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  database-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Read one book ID from Supabase
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo '::error::Set the SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY repository secrets.'
+            exit 1
+          fi
+
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --proto '=https' --connect-timeout 5 --max-time 15 --retry 2 \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --url "${SUPABASE_URL%/}/rest/v1/Books?select=book_id&limit=1")
+
+          if [[ "$status" != 200 ]]; then
+            echo "::error::Supabase read returned HTTP $status."
+            exit 1
+          fi
+
+          echo 'Supabase read succeeded.'
