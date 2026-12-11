@@ -12,32 +12,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Read one book ID from Supabase
+      - name: Make three reads to Supabase
         shell: bash
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          # Count UTC days continuously across month boundaries.
-          utc_day=$(( $(date -u +%s) / 86400 ))
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && (( utc_day % 3 != 0 )); then
-            echo 'No Supabase read scheduled today.'
-            exit 0
-          fi
-
           if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
             echo '::error::Set the SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY repository secrets.'
             exit 1
           fi
 
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --proto '=https' --connect-timeout 5 --max-time 15 --retry 2 \
-            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            --url "${SUPABASE_URL%/}/rest/v1/Books?select=book_id&limit=1")
+          failed=0
+          for read_number in 1 2 3; do
+            if status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --proto '=https' --connect-timeout 5 --max-time 15 \
+              --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              --url "${SUPABASE_URL%/}/rest/v1/Books?select=book_id&limit=1") && [[ "$status" == 200 ]]; then
+              echo "Supabase read $read_number of 3 succeeded."
+            else
+              echo "::error::Supabase read $read_number of 3 failed (status ${status:-unavailable})."
+              failed=1
+            fi
+          done
 
-          if [[ "$status" != 200 ]]; then
-            echo "::error::Supabase read returned HTTP $status."
-            exit 1
-          fi
-
-          echo 'Supabase read succeeded.'
+          exit "$failed"
